@@ -34,3 +34,9 @@ def extract_windows(binary):
     from configure.extract_pe import extract_pe
 
     return _omit_none(extract_pe(Path(binary)))
+
+
+def extract_linux(binary):
+    from configure.extract_elf import extract_elf
+
+    return _omit_none(extract_elf(Path(binary)))

@@ -4,6 +4,19 @@
   },
   "radium": {
     "macos": {},
-    "windows": {}
+    "windows": {},
+    "linux": {
+      "4.1.1.7": {
+        "LoadStartHookOffset": "0x8320180",
+        "CDPFilterHookOffset": "0xbcaafd0",
+        "SceneGateOffset": "0xbca8ce0",
+        "SceneChain": [
+          8,
+          1312,
+          16,
+          488
+        ]
+      }
+    }
   }
 }

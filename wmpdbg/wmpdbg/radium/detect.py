@@ -154,3 +154,53 @@ def detect_windows():
         pids = [p.pid for p in procs]
 
     return {"pids": pids, "build": build}
+
+
+_FLATPAK_ID = "com.tencent.WeChat"
+
+
+def _flatpak_version():
+    try:
+        out = subprocess.check_output(
+            ["flatpak", "info", _FLATPAK_ID], text=True, stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        return None
+    for line in out.splitlines():
+        if line.strip().startswith("Version:"):
+            ver = line.split(":", 1)[1].strip()
+            if ver:
+                return ver
+    return None
+
+
+def _linux_apex_pids():
+    """WeChatAppEx processes from the flatpak sandbox (visible on the host too)."""
+    pids = []
+    for pid_dir in Path("/proc").iterdir():
+        if not pid_dir.name.isdigit():
+            continue
+        try:
+            comm = (pid_dir / "comm").read_text().strip()
+        except OSError:
+            continue
+        if comm != "WeChatAppEx":
+            continue
+        try:
+            cmdline = (pid_dir / "cmdline").read_bytes().split(b"\x00")
+        except OSError:
+            cmdline = []
+        # skip helper sub-processes (zygote / gpu / utility); keep browser + renderers
+        argv = [c.decode("utf-8", "replace") for c in cmdline if c]
+        if "--type=zygote" in argv or "--type=gpu-process" in argv or "--type=utility" in argv:
+            continue
+        pids.append(int(pid_dir.name))
+    return sorted(pids)
+
+
+def detect_linux():
+    return {
+        "pids": _linux_apex_pids(),
+        "build": _flatpak_version(),
+        "flatpak": True,
+    }

@@ -8,7 +8,7 @@ _OPTIONAL_RADIUM_KEYS = (
     "DebugStringOffset",
 )
 
-TARGET_OSNAME = {"mac": "macos", "windows": "windows"}
+TARGET_OSNAME = {"mac": "macos", "windows": "windows", "linux": "linux"}
 
 
 def _present(entry, key):

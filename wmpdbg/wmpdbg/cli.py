@@ -21,6 +21,10 @@ def _make_provider(target, config, args):
         from wmpdbg.radium.provider import WindowsRadiumProvider
 
         return WindowsRadiumProvider(config=config, process=args.process)
+    if target == "linux":
+        from wmpdbg.radium.provider import LinuxRadiumProvider
+
+        return LinuxRadiumProvider(config=config, process=args.process)
     if target == "android":
         from wmpdbg.android.provider import AndroidInspectorProvider
 
@@ -30,7 +34,7 @@ def _make_provider(target, config, args):
 
 def _build_parser():
     p = argparse.ArgumentParser(prog="wmpdbg", description="WeChat mini-program logic-layer Chrome DevTools debugger")
-    p.add_argument("--target", choices=["mac", "windows", "android"], required=True)
+    p.add_argument("--target", choices=["mac", "windows", "android", "linux"], required=True)
     p.add_argument("--cdp-port", type=int, default=None)
     p.add_argument("--process", default=None)
     return p
@@ -102,6 +106,10 @@ def main(argv=None):
         except (asyncio.CancelledError, Exception):
             pass
         await server.shutdown()
+        try:
+            provider.stop()
+        except Exception as e:
+            log.warning("provider shutdown error: %s", e)
         os._exit(0)
 
     try:

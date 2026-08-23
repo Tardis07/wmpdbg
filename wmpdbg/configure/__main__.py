@@ -91,15 +91,39 @@ def _configure_windows(args):
     return _commit(TARGET_OSNAME["windows"], build, extracted, "windows")
 
 
+def _configure_linux(args):
+    from configure.extract import extract_linux
+    from configure.locate import locate_linux
+
+    binary, build = _binary_and_build(locate_linux(build=args.build), args)
+    print(f"[configure] linux(flatpak) build={build or '?'}", flush=True)
+    if not binary or not Path(binary).exists():
+        print("[configure] flatpak WeChatAppEx not found; is com.tencent.WeChat installed? pass --binary <path>", flush=True)
+        return 2
+    if not build:
+        print("[configure] cannot detect the WeChat build; pass --build <build>", flush=True)
+        return 2
+
+    print(f"[configure] extracting from {binary}", flush=True)
+    try:
+        extracted = extract_linux(Path(binary))
+    except Exception as e:
+        print(f"[configure] extraction failed: {e}", flush=True)
+        return 2
+    return _commit(TARGET_OSNAME["linux"], build, extracted, "linux")
+
+
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="configure", description="Extract Radium offsets into config.json (macOS / Windows)")
-    p.add_argument("--target", choices=["mac", "windows"], required=True)
-    p.add_argument("--binary", type=Path, default=None, help="mac: Framework; windows: flue.dll")
+    p = argparse.ArgumentParser(prog="configure", description="Extract Radium offsets into config.json (macOS / Windows / Linux flatpak)")
+    p.add_argument("--target", choices=["mac", "windows", "linux"], required=True)
+    p.add_argument("--binary", type=Path, default=None, help="mac: Framework; windows: flue.dll; linux: WeChatAppEx ELF")
     p.add_argument("--build", default=None, help="WeChatAppEx build number (default: detect)")
     args = p.parse_args(argv)
 
     if args.target == "mac":
         return _configure_mac(args)
+    if args.target == "linux":
+        return _configure_linux(args)
     return _configure_windows(args)
 
 

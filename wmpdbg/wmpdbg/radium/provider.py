@@ -201,3 +201,28 @@ class WindowsRadiumProvider(RadiumProvider):
 
     def _hook_abi(self, resolved):
         return {"module": "flue.dll", "debugReg": "rdx", "filterMode": "outptr"}
+
+
+class LinuxRadiumProvider(RadiumProvider):
+    """Flatpak WeChat (com.tencent.WeChat) on x86_64 Linux.
+
+    The WeChatAppEx ELF is a Chromium-style binary using the SysV ABI:
+    - OnLoadStart(this, int debug): debug flag is arg1 -> rsi
+    - SendToClientFilter resolve callee returns the filter object in rax (retval mode)
+    """
+
+    def _detect(self):
+        return detect.detect_linux()
+
+    def _load_offsets(self, info):
+        return offsets.load_linux(self.config, str(info.get("build") or "") or None)
+
+    def _hook_abi(self, resolved):
+        return {"module": "WeChatAppEx", "debugReg": "rsi", "filterMode": "retval"}
+
+    def _attach_hint(self, info):
+        return (
+            " On flatpak WeChat, run wmpdbg on the host (not inside the sandbox) and ensure"
+            " ptrace is permitted: kernel.yama.ptrace_scope must be 0, or run as root"
+            " (`sudo -E python -m wmpdbg --target linux`)."
+        )

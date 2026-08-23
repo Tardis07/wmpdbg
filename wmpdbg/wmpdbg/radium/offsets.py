@@ -28,3 +28,7 @@ def load_mac(config, build):
 
 def load_windows(config, build):
     return _load(config, build, "windows")
+
+
+def load_linux(config, build):
+    return _load(config, build, "linux")
