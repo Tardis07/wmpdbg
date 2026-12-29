@@ -1,5 +1,6 @@
 import asyncio
 import json
+import platform
 import random
 import threading
 import time
@@ -27,6 +28,7 @@ class RadiumProvider(Provider):
         self._server = None
         self._runtime_clients = []
         self._loop = None
+        self._send_lock = None
         self._seq = 0
 
     def _detect(self):
@@ -75,6 +77,7 @@ class RadiumProvider(Provider):
                     self._runtime_clients.remove(ws)
 
         async def serve_forever():
+            self._send_lock = asyncio.Lock()
             self._server = await serve(handler, "127.0.0.1", RECONNECT_PORT, max_size=32 * 1024 * 1024)
             await asyncio.Future()
 
@@ -133,22 +136,41 @@ class RadiumProvider(Provider):
             raise RuntimeError(msg + self._attach_hint(info))
 
     def send(self, context_key, cdp_json_str):
-        if not self._runtime_clients or not self._loop:
+        self.send_sequence(context_key, [cdp_json_str])
+
+    def send_sequence(self, context_key, messages):
+        if not messages or not self._runtime_clients or not self._loop:
             return
-        self._seq += 1
-        blob = protocol.encode_chrome_devtools(
-            cdp_json_str, op_id=random.randint(1, 2**31 - 1), jscontext_id=context_key or "", seq=self._seq
-        )
+        blobs = []
+        for cdp_json_str in messages:
+            self._seq += 1
+            blobs.append(
+                protocol.encode_chrome_devtools(
+                    cdp_json_str,
+                    op_id=random.randint(1, 2**31 - 1),
+                    jscontext_id=context_key or "",
+                    seq=self._seq,
+                )
+            )
 
-        async def _send():
+        async def _send_batch():
+            if self._send_lock is not None:
+                async with self._send_lock:
+                    await _flush()
+            else:
+                await _flush()
+
+        async def _flush():
             for ws in list(self._runtime_clients):
-                try:
-                    await ws.send(blob)
-                except Exception:
-                    if ws in self._runtime_clients:
-                        self._runtime_clients.remove(ws)
+                for blob in blobs:
+                    try:
+                        await ws.send(blob)
+                    except Exception:
+                        if ws in self._runtime_clients:
+                            self._runtime_clients.remove(ws)
+                        break
 
-        asyncio.run_coroutine_threadsafe(_send(), self._loop)
+        asyncio.run_coroutine_threadsafe(_send_batch(), self._loop)
 
     def stop(self):
         for script in self._scripts:
@@ -204,13 +226,6 @@ class WindowsRadiumProvider(RadiumProvider):
 
 
 class LinuxRadiumProvider(RadiumProvider):
-    """Flatpak WeChat (com.tencent.WeChat) on x86_64 Linux.
-
-    The WeChatAppEx ELF is a Chromium-style binary using the SysV ABI:
-    - OnLoadStart(this, int debug): debug flag is arg1 -> rsi
-    - SendToClientFilter resolve callee returns the filter object in rax (retval mode)
-    """
-
     def _detect(self):
         return detect.detect_linux()
 
@@ -218,11 +233,19 @@ class LinuxRadiumProvider(RadiumProvider):
         return offsets.load_linux(self.config, str(info.get("build") or "") or None)
 
     def _hook_abi(self, resolved):
-        return {"module": "WeChatAppEx", "debugReg": "rsi", "filterMode": "retval"}
+        build = str(resolved.get("__build") or "")
+        is_arm64 = build.endswith("-arm64") or (
+            not build.endswith("-x86_64") and platform.machine().lower() in ("aarch64", "arm64")
+        )
+        return {
+            "module": "WeChatAppEx",
+            "debugReg": "x1" if is_arm64 else "rsi",
+            "filterMode": "retval",
+        }
 
     def _attach_hint(self, info):
         return (
-            " On flatpak WeChat, run wmpdbg on the host (not inside the sandbox) and ensure"
-            " ptrace is permitted: kernel.yama.ptrace_scope must be 0, or run as root"
+            " On Linux, ensure ptrace is permitted: `kernel.yama.ptrace_scope` must be 0"
+            " (`sudo sysctl -w kernel.yama.ptrace_scope=0`), or run as root"
             " (`sudo -E python -m wmpdbg --target linux`)."
         )

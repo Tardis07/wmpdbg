@@ -6,7 +6,7 @@
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | [wmpcrawl](wmpcrawl/README.md) | 根据关键词爬取小程序 AppID、根据 AppID 爬取小程序元信息、根据 AppID 爬取源码包（`.wxapkg`）下载地址               |
 | [wmpdec](wmpdec/README.md)     | 将 `.wxapkg` 包反编译为小程序项目源码；支持新式 Glass-easel / Skyline 模板反编译为 WXML、优化了反编译速度和稳定性 |
-| [wmpdbg](wmpdbg/README.md)     | 开启微信小程序逻辑层调试并桥接至标准 Chrome DevTools，支持 Windows、macOS 与 Android 三端                         |
+| [wmpdbg](wmpdbg/README.md)     | 开启微信小程序逻辑层调试并桥接至标准 Chrome DevTools，支持 Windows、macOS、Linux 与 Android 多端                  |
 
 ## wmpcrawl (WeChat Mini Program Crawler)
 
@@ -44,11 +44,11 @@
 
 ## wmpdbg (WeChat Mini Program Debugger)
 
-`wmpdbg` 是一个用于开启**微信小程序逻辑层调试**并将其连接到 Chrome DevTools 的命令行工具，支持 Windows、macOS 和 Android 平台的微信客户端。
+`wmpdbg` 是一个用于开启**微信小程序逻辑层调试**并将其连接到 Chrome DevTools 的命令行工具，支持 Windows、macOS、Linux 和 Android 平台的微信客户端。
 
 ![](images/wmpdbg-demo.png)
 
-- **多平台统一**：Windows、macOS 和 Android 使用各自的调试 `Provider`，共用 `wmpdbg` CLI、本地 CDP 服务和 DevTools 入口，无需针对不同平台维护和使用多套工具。
+- **多平台统一**：Windows、macOS、Linux 和 Android 使用各自的调试 `Provider`，共用 `wmpdbg` CLI、本地 CDP 服务和 DevTools 入口，无需针对不同平台维护和使用多套工具。
 - **自动提取桌面端偏移**：`configure` 模块可从桌面端微信二进制文件中自动提取 Frida 注入所需的 Hook 地址等偏移配置，不再依赖社区持续维护偏移表。
 - **支持 Android 端小程序逻辑层调试**。
 

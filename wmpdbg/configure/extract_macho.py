@@ -37,6 +37,8 @@ def _find_offsets(data, needle):
 
 
 class _Image:
+    preset_entries = ()
+
     def __init__(self, data):
         if data[:4] != b"\xcf\xfa\xed\xfe":
             raise ValueError("not a thin 64-bit Mach-O (run lipo -thin arm64)")
@@ -74,13 +76,13 @@ class _Image:
         self.ninsn = len(self.code)
 
     def va_to_off(self, va):
-        for vmaddr, vmsize, fileoff, filesize in self.segments:
+        for vmaddr, _vmsize, fileoff, filesize in self.segments:
             if vmaddr <= va < vmaddr + filesize:
                 return fileoff + (va - vmaddr)
         return None
 
     def off_to_va(self, off):
-        for vmaddr, vmsize, fileoff, filesize in self.segments:
+        for vmaddr, _vmsize, fileoff, filesize in self.segments:
             if fileoff <= off < fileoff + filesize:
                 return vmaddr + (off - fileoff)
         return None
@@ -113,7 +115,7 @@ def _is_prologue(w):
         return True
     if (w & 0xFFC003E0) == 0xA98003E0 and (w >> 21) & 1:
         return True
-    if w in (0xD503237F, 0xD503233F, 0xD50323BF, 0xD50323FF):
+    if w in (0xD503237F, 0xD503233F, 0xD50323BF, 0xD50323FF, 0xD503245F):
         return True
     return False
 
@@ -194,6 +196,20 @@ def _add_uimm(w):
     return rd, rn, imm12 << (12 if shift else 0)
 
 
+def _csel_x(w):
+    # CSEL Xd, Xn, Xm, cond
+    if (w & 0xFFE00C00) == 0x9A800000:
+        return w & 0x1F, (w >> 5) & 0x1F, (w >> 16) & 0x1F, (w >> 12) & 0xF
+    return None
+
+
+def _and_untag_ptr(w):
+    # AND Xd, Xn, #0xfffffffffffffffc (N=1, immr=62, imms=61 -> 0x927EF400)
+    if (w & 0xFFFFFC00) == 0x927EF400:
+        return w & 0x1F, (w >> 5) & 0x1F
+    return None
+
+
 def _is_cmp_w_imm(w, imm12):
     return (w & 0xFFC0001F) == 0x7100001F and ((w >> 10) & 0xFFF) == imm12
 
@@ -237,11 +253,12 @@ class _Scan:
         bl_site = array("q")
         bl_dst = array("q")
         cmp_scene = []
-        entry_set = set()
+        text_end = base + image.text_size
+        entry_set = {e for e in getattr(image, "preset_entries", ()) if base <= e < text_end}
+        has_exact_entries = bool(entry_set)
         adrp_sites = []
 
         prev = 0
-        text_end = base + image.text_size
         for i in range(n):
             w = code[i]
             top = w & 0xFC000000
@@ -264,7 +281,7 @@ class _Scan:
                     adrp_sites.append((i, w & 0x1F, page))
             if _is_cmp_w_imm(w, _SCENE_CONST):
                 cmp_scene.append(i)
-            if _is_prologue(w) and i > 0 and _is_terminator(prev):
+            if not has_exact_entries and _is_prologue(w) and i > 0 and _is_terminator(prev):
                 entry_set.add(base + i * 4)
             prev = w
 
@@ -281,6 +298,10 @@ class _Scan:
         return self.entries[i] if i >= 0 else None
 
     def _next_entry(self, entry):
+        if hasattr(self.image, "func_end"):
+            fe = self.image.func_end(entry)
+            if fe is not None:
+                return fe
         i = bisect.bisect_right(self.entries, entry)
         return self.entries[i] if i < len(self.entries) else (self.image.text_va + self.image.text_size)
 
@@ -289,7 +310,6 @@ class _Scan:
         lo = bisect.bisect_left(self.bl_site, entry)
         hi = bisect.bisect_left(self.bl_site, end)
         out = set(self.bl_dst[lo:hi])
-        # Also include intra-__text tail calls (`B target` outside [entry, end)).
         base = self.image.text_va
         code = self.image.code
         i0 = (entry - base) >> 2
@@ -410,6 +430,26 @@ def _mov_from_x0(code, i0, i1, reg):
     return False
 
 
+def _is_adrp_derived(code, entry_i, idx, reg):
+    for k in range(1, 8):
+        if idx - k < entry_i:
+            break
+        w = code[idx - k]
+        ad = _add_uimm(w)
+        if ad and ad[0] == reg:
+            rn = ad[1]
+            for m in range(1, 6):
+                if idx - k - m < entry_i:
+                    break
+                w2 = code[idx - k - m]
+                if (w2 & 0x9F000000) == 0x90000000 and (w2 & 0x1F) == rn:
+                    return True
+            return False
+        if (w & 0x9F000000) == 0x90000000 and (w & 0x1F) == reg:
+            return True
+    return False
+
+
 def _scene_candidates(image, scan, back=16, max_depth=8):
     code = image.code
     base = image.text_va
@@ -442,10 +482,28 @@ def _scene_candidates(image, scan, back=16, max_depth=8):
             for k in range(1, back + 1):
                 if cur_idx - k < entry_i:
                     break
-                d = _ldr_uimm(code[cur_idx - k])
+                pos = cur_idx - k
+                w = code[pos]
+                cs = _csel_x(w)
+                if cs and cs[0] == cur_reg:
+                    _rd, r_true, r_false, _cond = cs
+                    # Follow whichever branch is NOT a static ADRP+ADD default_instance.
+                    if _is_adrp_derived(code, entry_i, pos, r_true) and not _is_adrp_derived(code, entry_i, pos, r_false):
+                        cur_reg = root_reg = r_false
+                        cur_idx = pos
+                        step = "csel"
+                        break
+                    if _is_adrp_derived(code, entry_i, pos, r_false) and not _is_adrp_derived(code, entry_i, pos, r_true):
+                        cur_reg = root_reg = r_true
+                        cur_idx = pos
+                        step = "csel"
+                        break
+                d = _ldr_uimm(w)
                 if d and d[0] == "X" and d[1] == cur_reg:
-                    step = (cur_idx - k, d)
+                    step = (pos, d)
                     break
+            if step == "csel":
+                continue
             if not step:
                 break
             cur_idx, (_, rt2, rn2, off2) = step
@@ -476,7 +534,6 @@ def _extract_mode_offset(image, entry_i, end_i, cmp_idx, cfg_reg, scene_off):
             if _is_cmp_w_imm(w, 1) and ((w >> 5) & 0x1F) == rt:
                 hits.add(off)
                 break
-            # Stop if rt is overwritten before cmp #1.
             d2 = _ldr_uimm(w)
             if d2 and d2[1] == rt:
                 break
@@ -497,12 +554,11 @@ def _extract_libcxx_str_offsets(image, entry_i, end_i, scan_lo, scan_hi, base_re
         str_off = sso_off - 23
         if str_off % 8 != 0:
             continue
+        # Reject if base_reg was just overwritten by `and base_reg, x*, #-4` (ArenaStringPtr untag).
+        if any((_and_untag_ptr(code[p]) or (None, None))[0] == base_reg for p in range(max(entry_i, j - 4), j)):
+            continue
         size_off = str_off + 8
 
-        # Confirm via either:
-        #   (a) nearby `add x*, base_reg, #str_off` (e.g. std::string copy / address-of)
-        #   (b) inline `ldr x*, [base_reg, #size_off]` (std::string::empty() long branch)
-        #   (c) cold-path `ldr x*, [base_reg, #size_off]` at a `tbz/tbnz rt, ...` target
         confirmed = False
         for k in range(max(entry_i, j - 16), min(end_i, j + 16)):
             ad = _add_uimm(code[k])
@@ -529,6 +585,78 @@ def _extract_libcxx_str_offsets(image, entry_i, end_i, scan_lo, scan_hi, base_re
         if confirmed:
             found.add(str_off)
     return sorted(found)
+
+
+def _extract_ws_arena_url_chain(image, ws_i0, scan_hi):
+    """Detect x0/this -> owner -> ArenaStringPtr URL (`ldr xOwner,[x0/xS,#o1]; ldr xP,[xOwner,#o2]; and xU,xP,#-4; ldrsb [xU,#0x17]`)."""
+    code = image.code
+    this_regs = {0}
+    owner_off_by_reg = {}
+    ptr_chain_by_reg = {}
+    untagged_chain_by_reg = {}
+    hits = set()
+
+    for j in range(ws_i0, scan_hi):
+        w = code[j]
+        mv = _is_mov_reg(w)
+        if mv:
+            dst, src = mv
+            if src in this_regs:
+                this_regs.add(dst)
+            elif dst in this_regs:
+                this_regs.discard(dst)
+            if src in owner_off_by_reg:
+                owner_off_by_reg[dst] = owner_off_by_reg[src]
+            else:
+                owner_off_by_reg.pop(dst, None)
+            if src in ptr_chain_by_reg:
+                ptr_chain_by_reg[dst] = ptr_chain_by_reg[src]
+            else:
+                ptr_chain_by_reg.pop(dst, None)
+            if src in untagged_chain_by_reg:
+                untagged_chain_by_reg[dst] = untagged_chain_by_reg[src]
+            else:
+                untagged_chain_by_reg.pop(dst, None)
+            continue
+
+        if (w & 0xFC000000) == 0x94000000:
+            for volatile in range(0, 19):
+                this_regs.discard(volatile)
+                owner_off_by_reg.pop(volatile, None)
+                ptr_chain_by_reg.pop(volatile, None)
+                untagged_chain_by_reg.pop(volatile, None)
+            continue
+
+        d = _ldr_uimm(w)
+        if d:
+            kind, rt, rn, off = d
+            rn_is_this = kind == "X" and (rn in this_regs)
+            rn_owner = owner_off_by_reg.get(rn) if kind == "X" else None
+            this_regs.discard(rt)
+            owner_off_by_reg.pop(rt, None)
+            ptr_chain_by_reg.pop(rt, None)
+            untagged_chain_by_reg.pop(rt, None)
+            if rn_is_this:
+                owner_off_by_reg[rt] = off
+            elif rn_owner is not None:
+                ptr_chain_by_reg[rt] = (rn_owner, off)
+            continue
+
+        ut = _and_untag_ptr(w)
+        if ut:
+            rd, rn = ut
+            if rn in ptr_chain_by_reg:
+                untagged_chain_by_reg[rd] = ptr_chain_by_reg[rn]
+            continue
+
+        lb = _ldr_byte_uimm(w)
+        if lb and lb[2] == 23 and lb[1] in untagged_chain_by_reg:
+            hits.add(untagged_chain_by_reg[lb[1]])
+
+    if len(hits) == 1:
+        o1, o2 = next(iter(hits))
+        return [o1, o2]
+    return None
 
 
 def _has_9421_fallback(image, scan, fn, xr_9421):
@@ -559,17 +687,19 @@ def _find_ws_owner_reg(image, ws_entry, ws_end, scene_chain, ws_cand):
                 owner_prefix = scene_chain[:prefix_len] if prefix_len > 0 else [ws_chain[0]]
                 return ws_hops[0][0], owner_prefix
 
-    # Fallback if a future build drops the duplicate scene check in DevtoolsWebSocketServer::Start:
-    # find `ldr xR, [x0, #off]` followed by `ldr x*, [xR, #mgr_off]` matching scene_chain[-3].
     if len(scene_chain) >= 3:
         mgr_off = scene_chain[-3]
         base = image.text_va
         code = image.code
         i0 = (ws_entry - base) >> 2
         i1 = min((ws_end - base) >> 2, i0 + 80)
+        this_regs = {0}
         for j in range(i0, i1):
+            mv = _is_mov_reg(code[j])
+            if mv and mv[1] in this_regs:
+                this_regs.add(mv[0])
             d = _ldr_uimm(code[j])
-            if d and d[0] == "X" and d[2] == 0:
+            if d and d[0] == "X" and d[2] in this_regs:
                 owner_reg = d[1]
                 for k in range(j + 1, min(i1, j + 16)):
                     d2 = _ldr_uimm(code[k])
@@ -601,19 +731,48 @@ def _find_gate(image, scan, onload):
     entry_i = (scene_entry - base) >> 2
     end_i = (scan._next_entry(scene_entry) - base) >> 2
 
-    mode_off = _extract_mode_offset(image, entry_i, end_i, cmp_idx, cfg_reg, scene_chain[-1])
-    dbg_strs = _extract_libcxx_str_offsets(
-        image, entry_i, end_i, max(entry_i, cmp_idx - 12), min(end_i, cmp_idx + 24), cfg_reg
-    )
-    dbg_str_off = dbg_strs[0] if len(dbg_strs) == 1 else None
-
-    # Locate DevtoolsWebSocketServer::Start to check whether a dynamic WebSocket URL is required.
     ws_vas = image.cstring_start_va(_ANCHOR_DEVTOOLS_WS)
     vas_9421 = image.cstring_start_va(_ANCHOR_9421)
     xr = scan.xrefs(set(ws_vas) | set(vas_9421))
     ws_funcs = _funcs_referencing(scan, xr, ws_vas)
     ws_reach = sorted((dist[f], f) for f in ws_funcs if f in dist and dist[f] <= 4)
     ws_start = ws_reach[0][1] if ws_reach else (scene_entry if scene_entry in ws_funcs else None)
+    xr_9421 = {v: xr.get(v, []) for v in vas_9421}
+    has_9421 = ws_start is not None and _has_9421_fallback(image, scan, ws_start, xr_9421)
+
+    # Scheme III: standalone boolean predicate helper called by both OnLoadStart and DevtoolsWebSocketServer::Start.
+    is_predicate_gate = (
+        scene_entry != onload
+        and ws_start is not None
+        and scene_entry != ws_start
+        and not has_9421
+        and scene_entry in scan.callees(ws_start)
+    )
+    if is_predicate_gate:
+        ws_end = scan._next_entry(ws_start)
+        ws_i0 = (ws_start - base) >> 2
+        ws_i1 = (ws_end - base) >> 2
+        first_ws_log = min(ws_funcs[ws_start]) if ws_start in ws_funcs else ws_end
+        scan_hi = min(ws_i1, ((first_ws_log - base) >> 2) + 12)
+        arena_chain = _extract_ws_arena_url_chain(image, ws_i0, scan_hi)
+        if arena_chain is None:
+            raise RuntimeError(
+                f"predicate gate {hex(scene_entry)} detected, but failed to extract WebSocket URL chain in {hex(ws_start)}"
+            )
+        return {
+            "SceneGateOffset": hex(scene_entry),
+            "SceneChain": scene_chain,
+            "GateMode": "retval",
+            "WSStartOffset": hex(ws_start),
+            "WebSocketURLChain": arena_chain,
+            "WebSocketURLKind": "protobuf_arena_ptr",
+        }
+
+    mode_off = _extract_mode_offset(image, entry_i, end_i, cmp_idx, cfg_reg, scene_chain[-1])
+    dbg_strs = _extract_libcxx_str_offsets(
+        image, entry_i, end_i, max(entry_i, cmp_idx - 12), min(end_i, cmp_idx + 24), cfg_reg
+    )
+    dbg_str_off = dbg_strs[0] if len(dbg_strs) == 1 else None
 
     out = {
         "SceneGateOffset": hex(scene_entry),
@@ -624,27 +783,32 @@ def _find_gate(image, scan, onload):
     if dbg_str_off is not None:
         out["DebugStringOffset"] = dbg_str_off
 
-    xr_9421 = {v: xr.get(v, []) for v in vas_9421}
-    needs_ws_url = mode_off is not None or (
-        ws_start is not None and not _has_9421_fallback(image, scan, ws_start, xr_9421)
-    )
+    needs_ws_url = mode_off is not None or (ws_start is not None and not has_9421)
     if needs_ws_url:
         if ws_start is None:
             raise RuntimeError(
                 "extended remote-debug gate detected (RemoteDebugModeOffset), "
                 "but DevtoolsWebSocketServer::Start was not reachable from OnLoadStart"
             )
-        ws_cand = next((c for c in cands if c[0] == ws_start), None)
         ws_end = scan._next_entry(ws_start)
+        ws_i0 = (ws_start - base) >> 2
+        ws_i1 = (ws_end - base) >> 2
+        first_ws_log = min(ws_funcs[ws_start]) if ws_start in ws_funcs else ws_end
+        scan_hi = min(ws_i1, ((first_ws_log - base) >> 2) + 8)
+
+        arena_chain = _extract_ws_arena_url_chain(image, ws_i0, scan_hi)
+        if arena_chain is not None:
+            out["WSStartOffset"] = hex(ws_start)
+            out["WebSocketURLChain"] = arena_chain
+            out["WebSocketURLKind"] = "protobuf_arena_ptr"
+            return out
+
+        ws_cand = next((c for c in cands if c[0] == ws_start), None)
         ws_owner_reg, owner_prefix = _find_ws_owner_reg(image, ws_start, ws_end, scene_chain, ws_cand)
         if ws_owner_reg is None or not owner_prefix:
             raise RuntimeError(
                 f"cannot resolve owner pointer chain for DevtoolsWebSocketServer::Start ({hex(ws_start)})"
             )
-        ws_i0 = (ws_start - base) >> 2
-        ws_i1 = (ws_end - base) >> 2
-        first_ws_log = min(ws_funcs[ws_start]) if ws_start in ws_funcs else ws_end
-        scan_hi = min(ws_i1, ((first_ws_log - base) >> 2) + 8)
         url_offs = _extract_libcxx_str_offsets(image, ws_i0, ws_i1, ws_i0, scan_hi, ws_owner_reg)
         if len(url_offs) != 1:
             raise RuntimeError(
@@ -692,7 +856,6 @@ def _is_hardened_filter(image, scan, fn, cmp_va, site, drop_funcs):
 
 
 def _saved_arg_regs(image, entry, stop_va):
-    """Map ABI argument registers x1, x2, x8 to callee-saved registers copied in the prologue."""
     saved = {1: {1}, 2: {2}, 8: {8}}
     va = entry
     while va < stop_va:
@@ -707,21 +870,19 @@ def _saved_arg_regs(image, entry, stop_va):
 
 
 def _extract_cbor_from_filter(image, scan, fn, cmp_va, bl_va):
-    """Find ConvertCBORToJSON(cbor_ptr, cbor_len, &json_str) called on the cmp #6 == true path."""
     saved = _saved_arg_regs(image, fn, bl_va)
     ptr_regs, len_regs = saved[1], saved[2]
     end = scan._next_entry(fn)
     base = image.text_va
     code = image.code
 
-    # Find where the cmp #6 == true branch continues (either b.eq target or fallthrough after b.ne).
     start_va = cmp_va + 4
     bc = _b_cond_target(image.at(cmp_va + 4), cmp_va + 4)
     if bc is not None:
         cond, target = bc
-        if cond == 0 and fn <= target < end:  # b.eq -> jump to filter body
+        if cond == 0 and fn <= target < end:
             start_va = target
-        elif cond == 1:  # b.ne -> fallthrough is filter body
+        elif cond == 1:
             start_va = cmp_va + 8
 
     i0 = (start_va - base) >> 2
@@ -747,7 +908,6 @@ def _extract_cbor_from_filter(image, scan, fn, cmp_va, bl_va):
 
 
 def _extract_cbor_from_cast_to_json(image, scan, base_filter_funcs):
-    """Find ConvertCBORToJSON from CastToJson(cbor, len) in devtools_message_filter.cc."""
     base = image.text_va
     code = image.code
     hits = set()
@@ -768,10 +928,6 @@ def _extract_cbor_from_cast_to_json(image, scan, base_filter_funcs):
                     zeroed_x8 = True
             t = _bl_target(w, base + idx * 4)
             if t is not None and zeroed_x8 and image.in_text(t):
-                # CastToJson passes saved sret pointer in x2 right before calling ConvertCBORToJSON(x0, x1, x2).
-                # Note: ReceivedFromWebsocketClient converts JSON->CBOR (takes std::string& in x1, not (ptr, len)).
-                # Distinguish CastToJson by checking that x0/x1 are NOT overwritten from [x20] before the BL
-                # (CastToJson receives cbor ptr in x0 and len in x1 directly, only testing cbz x1; cbz x0).
                 passes_x2 = any(
                     (_is_mov_reg(code[k]) or (None, None))[0] == 2
                     and (_is_mov_reg(code[k]) or (None, None))[1] in saved_x8
@@ -801,7 +957,7 @@ def _find_cdp_filter(image, scan, lookahead=8):
     base_funcs = set(_funcs_referencing(scan, xr, base_vas))
 
     sites = sorted({s for n in names for s in xr.get(n, [])})
-    matched = {}  # fn -> (json_parse_callee, cmp_va, bl_va, first_site)
+    matched = {}
     for site in sites:
         entry = scan.entry_of(site)
         if entry is None or entry in matched:
@@ -833,7 +989,6 @@ def _find_cdp_filter(image, scan, lookahead=8):
             )
         return {"CDPFilterHookOffset": hex(next(iter(callees)))}
 
-    # Modern hardened SendToClientFilter: patch filter entry(s) directly to ConvertCBORToJSON(x1, x2, x8).
     ordered_fns = sorted(matched.keys(), key=lambda f: (0 if f in applet_funcs else 1, f))
     cbor_from_filter = set()
     for fn in ordered_fns:
@@ -865,10 +1020,7 @@ def _find_cdp_filter(image, scan, lookahead=8):
     return out
 
 
-def extract_arm64(binary):
-    data = binary.read_bytes()
-    image = _Image(data)
-
+def extract_arm64_image(image):
     anchor_needles = (
         _ANCHOR_INDEX_CC,
         _ANCHOR_LOADSTART_NAME,
@@ -893,3 +1045,7 @@ def extract_arm64(binary):
     result.update(gate)
     result.update(cdp)
     return result
+
+
+def extract_arm64(binary):
+    return extract_arm64_image(_Image(binary.read_bytes()))

@@ -29,10 +29,29 @@ _CONTEXT_BOUND_METHODS = frozenset({
     "Runtime.queryObjects",
 })
 
-_ENABLE_TO_DISABLE = {
+_COMMON_ENABLE_TO_DISABLE = {
     "Runtime.enable": "Runtime.disable",
     "Debugger.enable": "Debugger.disable",
 }
+
+_PASSTHROUGH_ENABLE_TO_DISABLE = {
+    **_COMMON_ENABLE_TO_DISABLE,
+    "Log.enable": "Log.disable",
+    "CSS.enable": "CSS.disable",
+}
+
+_DISCONNECT_DISABLES_COMMON = (
+    "Debugger.disable",
+    "Runtime.disable",
+)
+
+_DISCONNECT_DISABLES_PASSTHROUGH = (
+    "Debugger.disable",
+    "Runtime.disable",
+    "Log.disable",
+    "CSS.disable",
+    "Overlay.disable",
+)
 
 
 class CdpWebSocketServer:
@@ -190,10 +209,29 @@ class CdpWebSocketServer:
 
     def _next_inject_id(self):
         self._inject_id += 1
+        if self._inject_id >= 2_000_000_000:
+            self._inject_id = 990000
         return self._inject_id
+
+    def _inject_disable_msg(self, disable_method, session_id=None):
+        if len(self._drop_reply_ids) > 2048:
+            for old_id in sorted(list(self._drop_reply_ids))[:1024]:
+                self._drop_reply_ids.discard(old_id)
+        rid = self._next_inject_id()
+        self._drop_reply_ids.add(rid)
+        payload = {"id": rid, "method": disable_method}
+        if session_id:
+            payload["sessionId"] = session_id
+        return json.dumps(payload)
+
+    def _reset_backend_agents(self):
+        methods = _DISCONNECT_DISABLES_PASSTHROUGH if self.passthrough else _DISCONNECT_DISABLES_COMMON
+        self.provider.send_sequence("", [self._inject_disable_msg(m) for m in methods])
 
     async def _handler(self, websocket):
         self._clients.add(websocket)
+        seen_enables = set()
+        enable_map = _PASSTHROUGH_ENABLE_TO_DISABLE if self.passthrough else _COMMON_ENABLE_TO_DISABLE
         log.info("DevTools connected (clients=%d)", len(self._clients))
         try:
             async for message in websocket:
@@ -205,6 +243,7 @@ class CdpWebSocketServer:
                     obj = None
                 method = obj.get("method") if isinstance(obj, dict) else None
                 msg_id = obj.get("id") if isinstance(obj, dict) else None
+                session_id = obj.get("sessionId") if isinstance(obj, dict) else None
 
                 if method and not self._forwardable(method):
                     if msg_id is not None:
@@ -226,11 +265,14 @@ class CdpWebSocketServer:
                 if isinstance(msg_id, int):
                     self._reply_route[msg_id] = websocket
 
-                disable = _ENABLE_TO_DISABLE.get(method) if not self.passthrough else None
-                if disable is not None:
-                    rid = self._next_inject_id()
-                    self._drop_reply_ids.add(rid)
-                    self.provider.send_sequence("", [json.dumps({"id": rid, "method": disable}), message])
+                disable = enable_map.get(method)
+                enable_key = (session_id or "", method)
+                if disable is not None and enable_key not in seen_enables:
+                    seen_enables.add(enable_key)
+                    self.provider.send_sequence(
+                        "",
+                        [self._inject_disable_msg(disable, session_id=session_id), message],
+                    )
                 else:
                     self.provider.send("", message)
         except Exception as e:
@@ -239,6 +281,8 @@ class CdpWebSocketServer:
             self._clients.discard(websocket)
             for i in [i for i, ws in self._reply_route.items() if ws is websocket]:
                 self._reply_route.pop(i, None)
+            if not self._clients:
+                self._reset_backend_agents()
 
     async def run_forever(self):
         self._loop = asyncio.get_running_loop()

@@ -3,14 +3,19 @@ import re
 import subprocess
 from pathlib import Path
 
+from wmpdbg.radium.detect import (
+    elf_build_tag,
+    linux_appex_pids,
+    linux_disk_appex,
+    linux_pid_appex,
+)
+
 _MAC_APP_DEFAULT = Path("/Applications/WeChat.app")
 _MAC_FRAMEWORK_ROOTS = (
     "Contents/MacOS/WeChatAppEx.app/Contents/Resources/WeChatAppEx Framework.framework/Versions",
     "Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions",
 )
 _WIN_RADIUM_REL = ("Tencent", "xwechat", "xplugin", "Plugins", "RadiumWMPF")
-_FLATPAK_ID = "com.tencent.WeChat"
-_FLATPAK_APPEX_REL = Path("files") / "extra" / "wechat" / "RadiumWMPF" / "runtime" / "WeChatAppEx"
 
 
 def _mac_app():
@@ -120,76 +125,13 @@ def locate_windows(build=None):
     return {"build": build, "binary": _find_flue(roots, build)}
 
 
-def _flatpak_install_dirs():
-    dirs = []
-    for base in (
-        Path("/var/lib/flatpak/app"),
-        Path.home() / ".local/share/flatpak/app",
-        Path("/var/lib/flatpak"),
-    ):
-        cand = base / _FLATPAK_ID
-        if cand.is_dir():
-            dirs.append(cand)
-    return dirs
-
-
-def _flatpak_newest(dirs):
-    best = None
-    seen = set()
-    for d in dirs:
-        for arch in ("x86_64", "aarch64"):
-            arch_dir = d / arch
-            if not arch_dir.is_dir():
-                continue
-            for sub in arch_dir.iterdir():
-                if sub.name in ("current",) or not sub.is_dir():
-                    continue
-                cand = sub.joinpath(_FLATPAK_APPEX_REL)
-                if not cand.is_file():
-                    continue
-                real = cand.resolve()
-                if real in seen:
-                    continue
-                seen.add(real)
-                mtime = cand.stat().st_mtime
-                if best is None or mtime > best[0]:
-                    best = (mtime, sub.name, cand)
-    if best is None:
-        return None, None
-    return best[1], best[2]
-
-
-def _flatpak_build(binary):
-    """Use the full flatpak WeChat version (e.g. 4.1.1.7) as the Radium build key."""
-    try:
-        out = subprocess.check_output(
-            ["flatpak", "info", _FLATPAK_ID], text=True, stderr=subprocess.DEVNULL
-        )
-    except Exception:
-        return None
-    for line in out.splitlines():
-        if line.strip().startswith("Version:"):
-            ver = line.split(":", 1)[1].strip()
-            if ver:
-                return ver
-    return None
-
-
 def locate_linux(build=None):
     binary = None
-    dirs = _flatpak_install_dirs()
-    _branch, binary = _flatpak_newest(dirs)
+    for pid in linux_appex_pids():
+        binary = linux_pid_appex(pid)
+        if binary is not None:
+            break
     if binary is None:
-        # last resort: ask flatpak itself
-        try:
-            loc = subprocess.check_output(
-                ["flatpak", "info", "--show-location", _FLATPAK_ID], text=True, stderr=subprocess.DEVNULL
-            ).strip()
-            if loc:
-                cand = Path(loc).joinpath(_FLATPAK_APPEX_REL)
-                if cand.is_file():
-                    binary = cand
-        except Exception:
-            pass
-    resolved_build = str(build) if build else _flatpak_build(binary)
-    return {"build": resolved_build, "binary": str(binary) if binary else None}
+        binary = linux_disk_appex()
+    resolved_build = str(build) if build else (elf_build_tag(binary) if binary is not None else None)
+    return {"build": resolved_build, "binary": str(binary) if binary is not None else None}

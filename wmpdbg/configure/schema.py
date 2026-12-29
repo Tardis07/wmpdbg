@@ -2,9 +2,13 @@ RADIUM_KEYS = ("LoadStartHookOffset", "SceneGateOffset", "SceneChain", "CDPFilte
 
 _OPTIONAL_RADIUM_KEYS = (
     "CBORToJSONOffset",
+    "CastToJsonOffset",
     "CDPFilterExtraOffsets",
+    "GateMode",
     "RemoteDebugModeOffset",
+    "WSStartOffset",
     "WebSocketURLChain",
+    "WebSocketURLKind",
     "DebugStringOffset",
 )
 

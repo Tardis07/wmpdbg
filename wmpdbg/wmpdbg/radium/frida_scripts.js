@@ -4,8 +4,13 @@ const CFG = @@CONFIG@@;
 
 const SCENE_WHITELIST = [
   1005, 1007, 1008, 1011, 1012, 1027, 1035, 1037, 1053, 1074,
-  1145, 1168, 1178, 1256, 1260, 1302, 1308,
+  1145, 1168, 1178, 1183, 1256, 1260, 1302, 1308,
 ];
+
+const gCallbacks = [];
+const gSavedCode = [];
+let gArenaUrlAlloc = null;
+let gArenaUrlPtr = null;
 
 function log(msg) { send(msg); }
 
@@ -26,7 +31,7 @@ function walkChain(basePtr, chain) {
   return p;
 }
 
-// libc++ std::string (macOS arm64/x86_64):
+// libc++ std::string (64-bit little-endian across macOS / Windows Clang / Linux):
 //   short (SSO): bytes [0..22] inline chars, byte [23] = length (0..22, bit 7 = 0)
 //   long:        { char* data, size_t size, size_t cap | (1<<63) } (byte [23] < 0)
 function readLibcxxString(strPtr) {
@@ -46,6 +51,21 @@ function writeLibcxxStringShort(strPtr, value) {
   strPtr.writeByteArray(new Array(24).fill(0));
   strPtr.writeUtf8String(value);
   strPtr.add(23).writeU8(value.length);
+}
+
+function readArenaString(slotPtr) {
+  const strPtr = slotPtr.readPointer().and(ptr('0xfffffffffffffffc'));
+  if (strPtr.isNull()) return '';
+  return readLibcxxString(strPtr);
+}
+
+function getArenaUrlPtr(wsUrl) {
+  if (gArenaUrlPtr !== null) return gArenaUrlPtr;
+  gArenaUrlAlloc = Memory.alloc(32);
+  const rem = gArenaUrlAlloc.and(ptr(7)).toInt32();
+  gArenaUrlPtr = rem === 0 ? gArenaUrlAlloc : gArenaUrlAlloc.add(8 - rem);
+  writeLibcxxStringShort(gArenaUrlPtr, wsUrl);
+  return gArenaUrlPtr;
 }
 
 function patchCdpFilterLegacy(base, offset) {
@@ -69,11 +89,10 @@ function patchCdpFilterLegacy(base, offset) {
   });
 }
 
-// Modern macOS arm64 (>= WeChat 4.2.x):
+// Modern ARM64 (macOS / Linux arm64):
 //   std::string SendToClientFilter(this /*x0*/, const uint8_t* cbor /*x1*/, size_t len /*x2*/)
 //   (returns std::string via indirect sret pointer in x8).
-// Hardened builds drop non-dictionary results by returning "{}".
-// Replace the filter entry with a direct sret thunk to ConvertCBORToJSON(x1, x2, x8).
+// Replace the filter entry with a reversible BTI-safe sret thunk to ConvertCBORToJSON(x1, x2, x8).
 function patchCdpFilterSret(base, offset, cborToJsonOffset) {
   if (Process.arch !== 'arm64') {
     throw new Error('CBORToJSONOffset sret patch requires arm64, got ' + Process.arch);
@@ -82,9 +101,11 @@ function patchCdpFilterSret(base, offset, cborToJsonOffset) {
   const cborToJson = base.add(cborToJsonOffset);
   const diff = int64(cborToJson.toString()).sub(int64(addr.toString()));
   const inBlRange = diff.compare(int64(-0x7fffffc)) >= 0 && diff.compare(int64(0x7fffffc)) <= 0;
+  const origBytes = addr.readByteArray(64);
 
   Memory.patchCode(addr, 64, code => {
     const writer = new Arm64Writer(code, { pc: addr });
+    writer.putInstruction(0xd503245f); // BTI C (NOP on Apple Silicon, required for indirect BLR under Linux ARM64 BTI)
     writer.putPushRegReg('x29', 'x30');
     writer.putMovRegReg('x29', 'sp');
     // Initialize *x8 as an empty libc++ short string (24 zero bytes) before appending JSON.
@@ -103,6 +124,35 @@ function patchCdpFilterSret(base, offset, cborToJsonOffset) {
     writer.putRet();
     writer.flush();
   });
+  gSavedCode.push({ addr, bytes: origBytes });
+}
+
+// Modern x86_64 (Windows Win64 / Linux SysV x64):
+// Forward SendToClientFilter directly to CastToJson, bypassing the non-dictionary "{}" filter.
+function patchCdpFilterCastToJson(base, offset, castToJsonOffset) {
+  if (Process.arch !== 'x64') {
+    throw new Error('CastToJsonOffset patch requires x64, got ' + Process.arch);
+  }
+  const addr = base.add(offset);
+  const target = base.add(castToJsonOffset);
+  let cb;
+  if (Process.platform === 'windows') {
+    // MSVC Win64: SendToClientFilter(this /*rcx*/, sret /*rdx*/, span* /*r8*/) -> CastToJson(sret /*rcx*/, span* /*rdx*/)
+    const castToJson = new NativeFunction(target, 'pointer', ['pointer', 'pointer']);
+    cb = new NativeCallback(function (_thiz, jsonOut, cborSpan) {
+      castToJson(jsonOut, cborSpan);
+      return jsonOut;
+    }, 'pointer', ['pointer', 'pointer', 'pointer']);
+  } else {
+    // SysV x64: SendToClientFilter(sret /*rdi*/, this /*rsi*/, ptr /*rdx*/, len /*rcx*/) -> CastToJson(sret /*rdi*/, ptr /*rsi*/, len /*rdx*/)
+    const castToJson = new NativeFunction(target, 'pointer', ['pointer', 'pointer', 'pointer']);
+    cb = new NativeCallback(function (jsonOut, _thiz, cborPtr, cborLen) {
+      castToJson(jsonOut, cborPtr, cborLen);
+      return jsonOut;
+    }, 'pointer', ['pointer', 'pointer', 'pointer', 'pointer']);
+  }
+  gCallbacks.push(cb);
+  Interceptor.replace(addr, cb);
 }
 
 function forceDebugReg(ctx) {
@@ -135,7 +185,7 @@ function applySceneConfig(baseArg) {
 
     const wsUrl = 'ws://127.0.0.1:' + (CFG.reconnectPort || 9421);
     let wroteUrlPtr = null;
-    if (CFG.WebSocketURLChain && CFG.WebSocketURLChain.length > 0) {
+    if (!CFG.WSStartOffset && CFG.WebSocketURLChain && CFG.WebSocketURLChain.length > 0) {
       const urlBase = walkChain(baseArg, CFG.WebSocketURLChain);
       if (urlBase) {
         wroteUrlPtr = urlBase.add(CFG.WebSocketURLChain[CFG.WebSocketURLChain.length - 1]);
@@ -175,6 +225,89 @@ function patchScene(base, offset) {
   });
 }
 
+function patchGatePredicate(base, offset) {
+  const chain = CFG.SceneChain;
+  if (!chain || chain.length === 0) return;
+  Interceptor.attach(base.add(offset), {
+    onEnter(args) {
+      this.allow = false;
+      try {
+        const cfgPtr = walkChain(args[0], chain);
+        if (!cfgPtr) return;
+        const scene = cfgPtr.add(chain[chain.length - 1]).readInt();
+        if (SCENE_WHITELIST.includes(scene)) {
+          this.allow = true;
+          this.scene = scene;
+        }
+      } catch (e) {
+        log('gate error: ' + e);
+      }
+    },
+    onLeave(retval) {
+      if (this.allow) {
+        log('scene ' + this.scene + ' -> allow');
+        retval.replace(1);
+      }
+    },
+  });
+}
+
+function patchWsStartArenaUrl(base, offset) {
+  const chain = CFG.WebSocketURLChain;
+  if (!chain || chain.length === 0) return;
+  const wsUrl = 'ws://127.0.0.1:' + (CFG.reconnectPort || 9421);
+  const fakePtr = getArenaUrlPtr(wsUrl);
+  Interceptor.attach(base.add(offset), {
+    onEnter(args) {
+      this.slot = null;
+      try {
+        const urlBase = walkChain(args[0], chain);
+        if (!urlBase) return;
+        const slot = urlBase.add(chain[chain.length - 1]);
+        if (!readArenaString(slot)) {
+          this.orig = slot.readPointer();
+          this.slot = slot;
+          slot.writePointer(fakePtr);
+          log('ws_url -> ' + wsUrl);
+        }
+      } catch (e) {
+        log('ws_url error: ' + e);
+      }
+    },
+    onLeave(_retval) {
+      if (this.slot) {
+        try {
+          this.slot.writePointer(this.orig);
+        } catch (_e) {}
+      }
+    },
+  });
+}
+
+function patchAllFilters(modBase, fn) {
+  const targets = [CFG.CDPFilterHookOffset].concat(CFG.CDPFilterExtraOffsets || []);
+  const seen = {};
+  for (let i = 0; i < targets.length; i++) {
+    const key = String(targets[i] || '');
+    if (!key || seen[key]) continue;
+    seen[key] = true;
+    fn(modBase, ptr(key));
+  }
+}
+
+rpc.exports = {
+  dispose() {
+    while (gSavedCode.length > 0) {
+      const item = gSavedCode.pop();
+      try {
+        Memory.patchCode(item.addr, item.bytes.byteLength, code => {
+          code.writeByteArray(item.bytes);
+        });
+      } catch (_e) {}
+    }
+  },
+};
+
 (function main() {
   const name = CFG.module;
   const mod = findModule(name);
@@ -185,29 +318,34 @@ function patchScene(base, offset) {
 
   if (CFG.CBORToJSONOffset) {
     const cborOff = ptr(CFG.CBORToJSONOffset);
-    const targets = [CFG.CDPFilterHookOffset].concat(CFG.CDPFilterExtraOffsets || []);
-    const seen = {};
-    for (let i = 0; i < targets.length; i++) {
-      const key = String(targets[i]);
-      if (!key || seen[key]) continue;
-      seen[key] = true;
-      patchCdpFilterSret(mod.base, ptr(key), cborOff);
-    }
+    patchAllFilters(mod.base, (base, off) => patchCdpFilterSret(base, off, cborOff));
+  } else if (CFG.CastToJsonOffset) {
+    const castOff = ptr(CFG.CastToJsonOffset);
+    patchAllFilters(mod.base, (base, off) => patchCdpFilterCastToJson(base, off, castOff));
   } else {
     patchCdpFilterLegacy(mod.base, ptr(CFG.CDPFilterHookOffset));
   }
 
   const loadStartOff = ptr(CFG.LoadStartHookOffset);
   const sceneGateOff = CFG.SceneGateOffset ? ptr(CFG.SceneGateOffset) : null;
-  const sameGate = Boolean(sceneGateOff && sceneGateOff.equals(loadStartOff));
+  const sameGate = Boolean(sceneGateOff && sceneGateOff.equals(loadStartOff) && CFG.GateMode !== 'retval');
 
   if (sameGate && CFG.SceneChain) {
     patchLoadStart(mod.base, loadStartOff, true);
   } else {
     patchLoadStart(mod.base, loadStartOff, false);
     if (sceneGateOff && CFG.SceneChain) {
-      patchScene(mod.base, sceneGateOff);
+      if (CFG.GateMode === 'retval') {
+        patchGatePredicate(mod.base, sceneGateOff);
+      } else {
+        patchScene(mod.base, sceneGateOff);
+      }
     }
   }
+
+  if (CFG.WSStartOffset && CFG.WebSocketURLKind === 'protobuf_arena_ptr' && CFG.WebSocketURLChain) {
+    patchWsStartArenaUrl(mod.base, ptr(CFG.WSStartOffset));
+  }
+
   log('patches installed on ' + name + ' (' + mod.path + ')');
 })();

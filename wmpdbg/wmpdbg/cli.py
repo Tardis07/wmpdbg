@@ -94,6 +94,10 @@ def main(argv=None):
         if server_task.done():
             exc = server_task.exception()
             await server.shutdown()
+            try:
+                provider.stop()
+            except Exception:
+                pass
             if exc:
                 log.error("%s", exc)
                 os._exit(2)

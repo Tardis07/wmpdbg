@@ -12,7 +12,7 @@ def _load_config():
         return json.loads(_CONFIG.read_text(encoding="utf-8"))
     return {
         "ports": {"cdp_port": 62000},
-        "radium": {"macos": {}, "windows": {}},
+        "radium": {"macos": {}, "windows": {}, "linux": {}},
     }
 
 
@@ -94,14 +94,18 @@ def _configure_windows(args):
 def _configure_linux(args):
     from configure.extract import extract_linux
     from configure.locate import locate_linux
+    from wmpdbg.radium.detect import elf_build_tag
 
-    binary, build = _binary_and_build(locate_linux(build=args.build), args)
-    print(f"[configure] linux(flatpak) build={build or '?'}", flush=True)
+    located = {} if (args.binary and args.build) else locate_linux(build=args.build)
+    binary, build = _binary_and_build(located, args)
+    if not build and binary and Path(binary).exists():
+        build = elf_build_tag(binary)
+    print(f"[configure] linux build={build or '?'}", flush=True)
     if not binary or not Path(binary).exists():
-        print("[configure] flatpak WeChatAppEx not found; is com.tencent.WeChat installed? pass --binary <path>", flush=True)
+        print("[configure] WeChatAppEx ELF not found; open a mini-program once or pass --binary <path>", flush=True)
         return 2
     if not build:
-        print("[configure] cannot detect the WeChat build; pass --build <build>", flush=True)
+        print("[configure] cannot detect the WeChatAppEx build; pass --build <build>", flush=True)
         return 2
 
     print(f"[configure] extracting from {binary}", flush=True)
@@ -114,7 +118,7 @@ def _configure_linux(args):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="configure", description="Extract Radium offsets into config.json (macOS / Windows / Linux flatpak)")
+    p = argparse.ArgumentParser(prog="configure", description="Extract Radium offsets into config.json (macOS / Windows / Linux)")
     p.add_argument("--target", choices=["mac", "windows", "linux"], required=True)
     p.add_argument("--binary", type=Path, default=None, help="mac: Framework; windows: flue.dll; linux: WeChatAppEx ELF")
     p.add_argument("--build", default=None, help="WeChatAppEx build number (default: detect)")
