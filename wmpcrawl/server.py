@@ -110,6 +110,7 @@ from urllib.parse import urlparse, parse_qs
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 HOOK_JS = os.path.join(SCRIPT_DIR, "hook.js")
+SYMBOLS_JSON = os.path.join(SCRIPT_DIR, "symbols.json")
 PACKAGE = "com.tencent.mm"
 PORT = 5100
 MAX_CONCURRENCY = 8
@@ -477,12 +478,39 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-# ── Frida 启动 ──
+def detect_wechat_version(device) -> tuple[str, str]:
+    apps = device.enumerate_applications(identifiers=[PACKAGE], scope="metadata")
+    if not apps:
+        print(f"[fatal] 设备上未找到应用 {PACKAGE}", flush=True)
+        sys.exit(1)
+    params = apps[0].parameters or {}
+    version = str(params.get("version") or "").strip()
+    build = str(params.get("build") or "").strip()
+    if not version:
+        print(f"[fatal] 无法读取 {PACKAGE} 版本号", flush=True)
+        sys.exit(1)
+    return version, build
+
+
+def load_symbols(version: str) -> dict:
+    with open(SYMBOLS_JSON, encoding="utf-8") as f:
+        table = json.load(f)
+    if version not in table:
+        supported = ", ".join(table.keys())
+        print(f"[fatal] 暂不支持微信 {version}，当前 symbols.json 支持版本: {supported}", flush=True)
+        sys.exit(1)
+    return table[version]
+
 
 def start_frida():
     global script, session
     device = frida.get_usb_device(timeout=5)
     print(f"[device] {device.name}")
+
+    wechat_version, wechat_build = detect_wechat_version(device)
+    symbols = load_symbols(wechat_version)
+    build_info = f" (build {wechat_build})" if wechat_build else ""
+    print(f"[wechat] version={wechat_version}{build_info}")
 
     try:
         device.kill(PACKAGE)
@@ -513,10 +541,11 @@ def start_frida():
         };
     })();
     """
-    with open(HOOK_JS) as f:
+    symbols_bootstrap = f"var SYMBOLS = {json.dumps(symbols, ensure_ascii=False)};\n"
+    with open(HOOK_JS, encoding="utf-8") as f:
         js_code = f.read()
 
-    script = session.create_script(console_bridge + js_code)
+    script = session.create_script(console_bridge + symbols_bootstrap + js_code)
     script.on("message", on_message)
     script.load()
     device.resume(pid)

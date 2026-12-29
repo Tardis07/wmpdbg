@@ -6,7 +6,7 @@
 
 1. 需要一台已 root 的 Android 测试机，通过 USB 连接到 PC。
 
-2. 在测试机上安装微信 8.0.65（[下载地址](https://dldir1v6.qq.com/weixin/android/weixin8065android2960_0x28004137_arm64.apk)），并保持微信登录状态（当前 [`hook.js`](hook.js) 中的混淆类名与字段偏移针对微信 8.0.65 编写，若测试机使用其他版本的微信客户端需同步更新脚本中的类与字段映射）。
+2. 在测试机上安装微信 Android 客户端（[历史版本下载地址](https://github.com/DJB-Developer/wechat-android-history-versions/releases)），保持微信登录状态。
 
 3. 确认 ADB 已识别设备，并查看设备 ABI：
 
@@ -50,6 +50,12 @@
    ```
 
    此时本地会在 `http://localhost:5100` 启动一个 HTTP 服务。
+
+### 支持版本
+
+[`symbols.json`](symbols.json) 内置了以下微信版本的混淆符号映射表：
+
+- `8.0.65`、`8.0.66`、`8.0.67`、`8.0.68`、`8.0.69`、`8.0.70`、`8.0.71`、`8.0.72`、`8.0.74`、`8.0.76`、`8.0.77`、`8.0.78`、`8.0.79`、`8.0.80`、`8.0.81`
 
 ## HTTP API
 

@@ -1,0 +1,692 @@
+{
+  "8.0.65": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "q"
+    },
+    "search": {
+      "netSceneClass": "ti4.q1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.n1",
+      "helperClass": "ti4.l2",
+      "serviceInterface": "ti4.t0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.t0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.d0",
+      "kernelClass": "dh0.j1",
+      "serviceManagerClass": "ow4.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Aa",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "fs4.ne",
+      "reqItemClass": "fs4.k63",
+      "pkgInfoClass": "fs4.wg5",
+      "reqSourceClass": "fs4.g30",
+      "respClass": "fs4.oe",
+      "respItemClass": "fs4.l63"
+    },
+    "appinfo": {
+      "cgiClass": "v21.z0",
+      "respClass": "fs4.y27",
+      "attrItemClass": "fs4.x27"
+    },
+    "batchappinfo": {
+      "cgiClass": "v21.x0",
+      "setReqMethod": "C",
+      "reqClass": "fs4.hg",
+      "reqItemClass": "fs4.z27",
+      "respClass": "fs4.ig",
+      "respItemClass": "fs4.a37"
+    }
+  },
+  "8.0.66": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "q"
+    },
+    "search": {
+      "netSceneClass": "pk4.q1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.n1",
+      "helperClass": "pk4.l2",
+      "serviceInterface": "pk4.t0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.t0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.d0",
+      "kernelClass": "kh0.j1",
+      "serviceManagerClass": "py4.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Fh",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "gu4.re",
+      "reqItemClass": "gu4.w63",
+      "pkgInfoClass": "gu4.fh5",
+      "reqSourceClass": "gu4.q30",
+      "respClass": "gu4.se",
+      "respItemClass": "gu4.x63"
+    },
+    "appinfo": {
+      "cgiClass": "s31.z0",
+      "respClass": "gu4.h37",
+      "attrItemClass": "gu4.g37"
+    },
+    "batchappinfo": {
+      "cgiClass": "s31.x0",
+      "setReqMethod": "C",
+      "reqClass": "gu4.ng",
+      "reqItemClass": "gu4.i37",
+      "respClass": "gu4.og",
+      "respItemClass": "gu4.j37"
+    }
+  },
+  "8.0.67": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "kn4.q1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "kn4.l2",
+      "serviceInterface": "kn4.t0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.p0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.z",
+      "kernelClass": "di0.k1",
+      "serviceManagerClass": "j15.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Sg",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "ax4.xe",
+      "reqItemClass": "ax4.a83",
+      "pkgInfoClass": "ax4.bj5",
+      "reqSourceClass": "ax4.a40",
+      "respClass": "ax4.ye",
+      "respItemClass": "ax4.b83"
+    },
+    "appinfo": {
+      "cgiClass": "p41.z0",
+      "respClass": "ax4.e57",
+      "attrItemClass": "ax4.d57"
+    },
+    "batchappinfo": {
+      "cgiClass": "p41.x0",
+      "setReqMethod": "D",
+      "reqClass": "ax4.tg",
+      "reqItemClass": "ax4.f57",
+      "respClass": "ax4.ug",
+      "respItemClass": "ax4.g57"
+    }
+  },
+  "8.0.68": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "wn4.q1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "wn4.l2",
+      "serviceInterface": "wn4.t0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.p0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.z",
+      "kernelClass": "hi0.j1",
+      "serviceManagerClass": "x15.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Kg",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "mx4.ze",
+      "reqItemClass": "mx4.q83",
+      "pkgInfoClass": "mx4.gk5",
+      "reqSourceClass": "mx4.g40",
+      "respClass": "mx4.af",
+      "respItemClass": "mx4.r83"
+    },
+    "appinfo": {
+      "cgiClass": "t41.z0",
+      "respClass": "mx4.d67",
+      "attrItemClass": "mx4.c67"
+    },
+    "batchappinfo": {
+      "cgiClass": "t41.x0",
+      "setReqMethod": "D",
+      "reqClass": "mx4.vg",
+      "reqItemClass": "mx4.e67",
+      "respClass": "mx4.wg",
+      "respItemClass": "mx4.f67"
+    }
+  },
+  "8.0.69": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "wn4.q1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "wn4.l2",
+      "serviceInterface": "wn4.t0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.p0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.z",
+      "kernelClass": "hi0.j1",
+      "serviceManagerClass": "x15.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Kg",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "mx4.ze",
+      "reqItemClass": "mx4.q83",
+      "pkgInfoClass": "mx4.gk5",
+      "reqSourceClass": "mx4.g40",
+      "respClass": "mx4.af",
+      "respItemClass": "mx4.r83"
+    },
+    "appinfo": {
+      "cgiClass": "t41.z0",
+      "respClass": "mx4.d67",
+      "attrItemClass": "mx4.c67"
+    },
+    "batchappinfo": {
+      "cgiClass": "t41.x0",
+      "setReqMethod": "D",
+      "reqClass": "mx4.vg",
+      "reqItemClass": "mx4.e67",
+      "respClass": "mx4.wg",
+      "respItemClass": "mx4.f67"
+    }
+  },
+  "8.0.70": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "rq4.v1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "rq4.q2",
+      "serviceInterface": "rq4.x0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.p0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.z",
+      "kernelClass": "yj0.j1",
+      "serviceManagerClass": "b55.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "qh",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "m05.bf",
+      "reqItemClass": "m05.sa3",
+      "pkgInfoClass": "m05.en5",
+      "reqSourceClass": "m05.t40",
+      "respClass": "m05.cf",
+      "respItemClass": "m05.ta3"
+    },
+    "appinfo": {
+      "cgiClass": "s61.i1",
+      "respClass": "m05.u87",
+      "attrItemClass": "m05.t87"
+    },
+    "batchappinfo": {
+      "cgiClass": "s61.g1",
+      "setReqMethod": "D",
+      "reqClass": "m05.xg",
+      "reqItemClass": "m05.v87",
+      "respClass": "m05.yg",
+      "respItemClass": "m05.w87"
+    }
+  },
+  "8.0.71": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "ds4.v1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "ds4.q2",
+      "serviceInterface": "ds4.x0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.r0",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.z",
+      "kernelClass": "tk0.j1",
+      "serviceManagerClass": "o65.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "rh",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "z15.cf",
+      "reqItemClass": "z15.mb3",
+      "pkgInfoClass": "z15.do5",
+      "reqSourceClass": "z15.z40",
+      "respClass": "z15.df",
+      "respItemClass": "z15.nb3"
+    },
+    "appinfo": {
+      "cgiClass": "p71.i1",
+      "respClass": "z15.z97",
+      "attrItemClass": "z15.y97"
+    },
+    "batchappinfo": {
+      "cgiClass": "p71.g1",
+      "setReqMethod": "D",
+      "reqClass": "z15.yg",
+      "reqItemClass": "z15.aa7",
+      "respClass": "z15.zg",
+      "respItemClass": "z15.ba7"
+    }
+  },
+  "8.0.72": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "ht4.w1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "ht4.r2",
+      "serviceInterface": "ht4.x0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.x1",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.a0",
+      "kernelClass": "dl0.k1",
+      "serviceManagerClass": "u75.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Sh",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "f35.gf",
+      "reqItemClass": "f35.jc3",
+      "pkgInfoClass": "f35.ro5",
+      "reqSourceClass": "f35.k50",
+      "respClass": "f35.hf",
+      "respItemClass": "f35.kc3"
+    },
+    "appinfo": {
+      "cgiClass": "g81.i1",
+      "respClass": "f35.aa7",
+      "attrItemClass": "f35.z97"
+    },
+    "batchappinfo": {
+      "cgiClass": "g81.g1",
+      "setReqMethod": "D",
+      "reqClass": "f35.ch",
+      "reqItemClass": "f35.ba7",
+      "respClass": "f35.dh",
+      "respItemClass": "f35.ca7"
+    }
+  },
+  "8.0.74": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "su4.w1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "su4.r2",
+      "serviceInterface": "su4.x0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.w1",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.a0",
+      "kernelClass": "gm0.j1",
+      "serviceManagerClass": "i95.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "Zi",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "r45.jf",
+      "reqItemClass": "r45.le3",
+      "pkgInfoClass": "r45.jr5",
+      "reqSourceClass": "r45.y50",
+      "respClass": "r45.kf",
+      "respItemClass": "r45.me3"
+    },
+    "appinfo": {
+      "cgiClass": "k91.k1",
+      "respClass": "r45.zc7",
+      "attrItemClass": "r45.yc7"
+    },
+    "batchappinfo": {
+      "cgiClass": "k91.i1",
+      "setReqMethod": "D",
+      "reqClass": "r45.fh",
+      "reqItemClass": "r45.ad7",
+      "respClass": "r45.gh",
+      "respItemClass": "r45.bd7"
+    }
+  },
+  "8.0.76": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "xv4.x1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "xv4.s2",
+      "serviceInterface": "xv4.y0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.a2",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.a0",
+      "kernelClass": "hm0.j1",
+      "serviceManagerClass": "pa5.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "d",
+      "getSearchLogicMethod": "tj",
+      "buildQueryModelMethod": "b",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "a65.lf",
+      "reqItemClass": "a65.bg3",
+      "pkgInfoClass": "a65.kt5",
+      "reqSourceClass": "a65.j60",
+      "respClass": "a65.mf",
+      "respItemClass": "a65.cg3"
+    },
+    "appinfo": {
+      "cgiClass": "s91.k1",
+      "respClass": "a65.lf7",
+      "attrItemClass": "a65.kf7"
+    },
+    "batchappinfo": {
+      "cgiClass": "s91.i1",
+      "setReqMethod": "D",
+      "reqClass": "a65.hh",
+      "reqItemClass": "a65.mf7",
+      "respClass": "a65.ih",
+      "respItemClass": "a65.nf7"
+    }
+  },
+  "8.0.77": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "uy4.z1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "uy4.u2",
+      "serviceInterface": "uy4.z0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.a2",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.c0",
+      "kernelClass": "ho0.j1",
+      "serviceManagerClass": "sd5.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "e",
+      "getSearchLogicMethod": "bj",
+      "buildQueryModelMethod": "c",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "y85.rf",
+      "reqItemClass": "y85.si3",
+      "pkgInfoClass": "y85.vw5",
+      "reqSourceClass": "y85.f70",
+      "respClass": "y85.sf",
+      "respItemClass": "y85.ti3"
+    },
+    "appinfo": {
+      "cgiClass": "qc1.k1",
+      "respClass": "y85.xi7",
+      "attrItemClass": "y85.wi7"
+    },
+    "batchappinfo": {
+      "cgiClass": "qc1.i1",
+      "setReqMethod": "D",
+      "reqClass": "y85.nh",
+      "reqItemClass": "y85.yi7",
+      "respClass": "y85.oh",
+      "respItemClass": "y85.zi7"
+    }
+  },
+  "8.0.78": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "k25.z1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.m1",
+      "helperClass": "k25.u2",
+      "serviceInterface": "k25.z0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.g2",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.i0",
+      "kernelClass": "gp0.j1",
+      "serviceManagerClass": "ph5.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "e",
+      "getSearchLogicMethod": "jj",
+      "buildQueryModelMethod": "e",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.t",
+      "reqClass": "pc5.rf",
+      "reqItemClass": "pc5.oj3",
+      "pkgInfoClass": "pc5.sy5",
+      "reqSourceClass": "pc5.g70",
+      "respClass": "pc5.sf",
+      "respItemClass": "pc5.pj3"
+    },
+    "appinfo": {
+      "cgiClass": "zd1.k1",
+      "respClass": "pc5.hl7",
+      "attrItemClass": "pc5.gl7"
+    },
+    "batchappinfo": {
+      "cgiClass": "zd1.i1",
+      "setReqMethod": "D",
+      "reqClass": "pc5.nh",
+      "reqItemClass": "pc5.il7",
+      "respClass": "pc5.oh",
+      "respItemClass": "pc5.jl7"
+    }
+  },
+  "8.0.79": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "h35.z1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.n1",
+      "helperClass": "h35.u2",
+      "serviceInterface": "h35.z0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.f2",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.h0",
+      "kernelClass": "pp0.i1",
+      "serviceManagerClass": "ni5.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "e",
+      "getSearchLogicMethod": "Gj",
+      "buildQueryModelMethod": "e",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.s",
+      "reqClass": "nd5.yf",
+      "reqItemClass": "nd5.ql3",
+      "pkgInfoClass": "nd5.y16",
+      "reqSourceClass": "nd5.d80",
+      "respClass": "nd5.zf",
+      "respItemClass": "nd5.rl3"
+    },
+    "appinfo": {
+      "cgiClass": "je1.k1",
+      "respClass": "nd5.ap7",
+      "attrItemClass": "nd5.zo7"
+    },
+    "batchappinfo": {
+      "cgiClass": "je1.i1",
+      "setReqMethod": "D",
+      "reqClass": "nd5.xh",
+      "reqItemClass": "nd5.bp7",
+      "respClass": "nd5.yh",
+      "respItemClass": "nd5.cp7"
+    }
+  },
+  "8.0.80": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "t"
+    },
+    "search": {
+      "netSceneClass": "v25.z1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.n1",
+      "helperClass": "v25.v2",
+      "serviceInterface": "v25.z0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.f2",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.h0",
+      "kernelClass": "zp0.j1",
+      "serviceManagerClass": "fi5.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "e",
+      "getSearchLogicMethod": "Mj",
+      "buildQueryModelMethod": "e",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.s",
+      "reqClass": "gd5.xf",
+      "reqItemClass": "gd5.im3",
+      "pkgInfoClass": "gd5.sz5",
+      "reqSourceClass": "gd5.n70",
+      "respClass": "gd5.yf",
+      "respItemClass": "gd5.jm3"
+    },
+    "appinfo": {
+      "cgiClass": "ue1.k1",
+      "respClass": "gd5.zl7",
+      "attrItemClass": "gd5.yl7"
+    },
+    "batchappinfo": {
+      "cgiClass": "ue1.i1",
+      "setReqMethod": "D",
+      "reqClass": "gd5.wh",
+      "reqItemClass": "gd5.am7",
+      "respClass": "gd5.xh",
+      "respItemClass": "gd5.bm7"
+    }
+  },
+  "8.0.81": {
+    "common": {
+      "cgiBackClass": "com.tencent.mm.modelbase.f",
+      "protoBytesClass": "com.tencent.mm.protobuf.g",
+      "cgiSyncMethod": "u"
+    },
+    "search": {
+      "netSceneClass": "h75.z1",
+      "netSceneBaseClass": "com.tencent.mm.modelbase.o1",
+      "helperClass": "h75.v2",
+      "serviceInterface": "h75.z0",
+      "serviceImplClass": "com.tencent.mm.plugin.websearch.c2",
+      "searchLogicClass": "com.tencent.mm.plugin.websearch.d0",
+      "kernelClass": "jr0.i1",
+      "serviceManagerClass": "dn5.n0",
+      "respField": "p",
+      "jsonField": "f",
+      "getNetSceneQueueMethod": "e",
+      "getSearchLogicMethod": "gk",
+      "buildQueryModelMethod": "e",
+      "dispatchMethod": "g",
+      "sessionIdMethod": "f"
+    },
+    "pkg": {
+      "cgiClass": "com.tencent.mm.plugin.appbrand.appcache.s",
+      "reqClass": "ci5.yf",
+      "reqItemClass": "ci5.ep3",
+      "pkgInfoClass": "ci5.g36",
+      "reqSourceClass": "ci5.t70",
+      "respClass": "ci5.zf",
+      "respItemClass": "ci5.fp3"
+    },
+    "appinfo": {
+      "cgiClass": "pg1.k1",
+      "respClass": "ci5.wp7",
+      "attrItemClass": "ci5.vp7"
+    },
+    "batchappinfo": {
+      "cgiClass": "pg1.i1",
+      "setReqMethod": "E",
+      "reqClass": "ci5.xh",
+      "reqItemClass": "ci5.xp7",
+      "respClass": "ci5.yh",
+      "respItemClass": "ci5.yp7"
+    }
+  }
+}
